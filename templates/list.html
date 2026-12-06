@@ -4,7 +4,7 @@
 {{if .Data}}
 <table>
   <thead>
-    <tr><th>№</th><th>Время</th><th>Кто снял</th><th>Источник</th><th>CPU, %</th><th>Задержка IO, мс</th><th>IOPS</th></tr>
+    <tr><th>№</th><th>Время</th><th>Кто снял</th><th>Источник</th><th>CPU, %</th><th>Задержка IO, мс</th><th>IOPS</th><th>Комментарий</th></tr>
   </thead>
   <tbody>
   {{range .Data}}
@@ -16,6 +16,7 @@
       <td>{{.CPUPercent}}</td>
       <td>{{.IOLatencyMs}}</td>
       <td>{{.IOPS}}</td>
+      <td>{{.Comment}}</td>
     </tr>
   {{end}}
   </tbody>

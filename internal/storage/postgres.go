@@ -1,5 +1,5 @@
-// Пакет storage — постоянное хранение данных в PostgreSQL (ЛР3).
-// Структура базы создаётся самим приложением при запуске.
+// Пакет storage — постоянное хранение данных в PostgreSQL.
+// Структура базы обновляется встроенными миграциями при запуске.
 package storage
 
 import (
@@ -21,6 +21,7 @@ type Snapshot struct {
 	CPUPercent  float64 // загрузка CPU, %
 	IOLatencyMs float64 // средняя задержка ввода-вывода, мс
 	IOPS        float64 // операций ввода-вывода в секунду
+	Comment     string  // пояснение к снимку
 }
 
 // Rejection — отклонённая попытка сохранить снимок.
@@ -45,40 +46,11 @@ type Notification struct {
 // ErrNotFound — записи с таким номером нет.
 var ErrNotFound = errors.New("запись не найдена")
 
-const schema = `
-CREATE TABLE IF NOT EXISTS snapshot (
-    id            SERIAL PRIMARY KEY,
-    taken_at      TIMESTAMPTZ      NOT NULL DEFAULT now(),
-    author        TEXT             NOT NULL,
-    source        TEXT             NOT NULL CHECK (source IN ('proc', 'manual')),
-    cpu_percent   DOUBLE PRECISION NOT NULL CHECK (cpu_percent BETWEEN 0 AND 100),
-    io_latency_ms DOUBLE PRECISION NOT NULL CHECK (io_latency_ms >= 0),
-    iops          DOUBLE PRECISION NOT NULL CHECK (iops >= 0)
-);
-CREATE INDEX IF NOT EXISTS snapshot_taken_at_idx ON snapshot (taken_at DESC);
-
-CREATE TABLE IF NOT EXISTS rejection (
-    id      SERIAL PRIMARY KEY,
-    at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    author  TEXT        NOT NULL,
-    attempt TEXT        NOT NULL,
-    reason  TEXT        NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS notification (
-    id          SERIAL PRIMARY KEY,
-    at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    snapshot_id INTEGER     NOT NULL REFERENCES snapshot (id),
-    message     TEXT        NOT NULL,
-    status      TEXT        NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'read'))
-);
-CREATE INDEX IF NOT EXISTS notification_at_idx ON notification (at DESC);`
-
 // Postgres хранит снимки и отказы в PostgreSQL.
 type Postgres struct{ db *sql.DB }
 
 // OpenPostgres подключается к базе, повторяя попытки, пока база запускается,
-// и создаёт таблицы, если их ещё нет.
+// и применяет миграции.
 func OpenPostgres(url string, attempts int) (*Postgres, error) {
 	db, err := sql.Open("postgres", url)
 	if err != nil {
@@ -94,8 +66,8 @@ func OpenPostgres(url string, attempts int) (*Postgres, error) {
 		log.Printf("база ещё не готова (попытка %d из %d): %v", i, attempts, err)
 		time.Sleep(2 * time.Second)
 	}
-	if _, err := db.Exec(schema); err != nil {
-		return nil, fmt.Errorf("не удалось создать таблицы: %w", err)
+	if err := runMigrations(db); err != nil {
+		return nil, err
 	}
 	return &Postgres{db: db}, nil
 }
@@ -103,9 +75,9 @@ func OpenPostgres(url string, attempts int) (*Postgres, error) {
 // AddSnapshot сохраняет снимок и возвращает его с номером, который выдала база.
 func (p *Postgres) AddSnapshot(s Snapshot) (Snapshot, error) {
 	err := p.db.QueryRow(
-		`INSERT INTO snapshot (taken_at, author, source, cpu_percent, io_latency_ms, iops)
-		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		s.TakenAt, s.Author, s.Source, s.CPUPercent, s.IOLatencyMs, s.IOPS,
+		`INSERT INTO snapshot (taken_at, author, source, cpu_percent, io_latency_ms, iops, comment)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		s.TakenAt, s.Author, s.Source, s.CPUPercent, s.IOLatencyMs, s.IOPS, s.Comment,
 	).Scan(&s.ID)
 	return s, err
 }
@@ -113,7 +85,7 @@ func (p *Postgres) AddSnapshot(s Snapshot) (Snapshot, error) {
 // ListSnapshots возвращает последние снимки, новые сверху.
 func (p *Postgres) ListSnapshots() ([]Snapshot, error) {
 	rows, err := p.db.Query(
-		`SELECT id, taken_at, author, source, cpu_percent, io_latency_ms, iops
+		`SELECT id, taken_at, author, source, cpu_percent, io_latency_ms, iops, comment
 		 FROM snapshot ORDER BY taken_at DESC, id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
@@ -122,7 +94,7 @@ func (p *Postgres) ListSnapshots() ([]Snapshot, error) {
 	var out []Snapshot
 	for rows.Next() {
 		var s Snapshot
-		if err := rows.Scan(&s.ID, &s.TakenAt, &s.Author, &s.Source, &s.CPUPercent, &s.IOLatencyMs, &s.IOPS); err != nil {
+		if err := rows.Scan(&s.ID, &s.TakenAt, &s.Author, &s.Source, &s.CPUPercent, &s.IOLatencyMs, &s.IOPS, &s.Comment); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -134,9 +106,9 @@ func (p *Postgres) ListSnapshots() ([]Snapshot, error) {
 func (p *Postgres) GetSnapshot(id int) (Snapshot, error) {
 	var s Snapshot
 	err := p.db.QueryRow(
-		`SELECT id, taken_at, author, source, cpu_percent, io_latency_ms, iops
+		`SELECT id, taken_at, author, source, cpu_percent, io_latency_ms, iops, comment
 		 FROM snapshot WHERE id = $1`, id,
-	).Scan(&s.ID, &s.TakenAt, &s.Author, &s.Source, &s.CPUPercent, &s.IOLatencyMs, &s.IOPS)
+	).Scan(&s.ID, &s.TakenAt, &s.Author, &s.Source, &s.CPUPercent, &s.IOLatencyMs, &s.IOPS, &s.Comment)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, ErrNotFound
 	}

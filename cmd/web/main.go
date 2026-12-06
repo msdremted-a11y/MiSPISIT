@@ -19,7 +19,7 @@ import (
 
 const (
 	product = "Системный монитор на базе eBPF + Qt"
-	version = "0.0.5"
+	version = "0.0.6"
 )
 
 type server struct {
@@ -145,6 +145,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	sn, rej, err := s.svc.Create(actions.Input{
 		Mode:        r.FormValue("mode"),
 		Author:      r.FormValue("author"),
+		Comment:     r.FormValue("comment"),
 		CPUPercent:  r.FormValue("cpu_percent"),
 		IOLatencyMs: r.FormValue("io_latency_ms"),
 		IOPS:        r.FormValue("iops"),
