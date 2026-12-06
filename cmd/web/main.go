@@ -19,7 +19,7 @@ import (
 
 const (
 	product = "Системный монитор на базе eBPF + Qt"
-	version = "0.0.6"
+	version = "0.0.7"
 )
 
 type server struct {
@@ -118,7 +118,16 @@ func (s *server) index(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "index", "home", map[string]int{"Snapshots": snaps, "Rejected": rej, "Unread": unread})
+	data := map[string]any{"Snapshots": snaps, "Rejected": rej, "Unread": unread}
+	snapshots, err := s.svc.List()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if len(snapshots) > 0 {
+		data["Latest"] = &snapshots[0]
+	}
+	s.render(w, http.StatusOK, "index", "home", data)
 }
 
 // GET /snapshots — функция 2: список снимков.

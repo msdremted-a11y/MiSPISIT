@@ -3,6 +3,17 @@
 <p class="lead">Инструмент для мониторинга нагрузки Linux-систем: снимки загрузки CPU и ввода-вывода для системного администратора.</p>
 <p class="muted">Версия {{.Version}}</p>
 
+{{if .Data.Latest}}
+<section class="latest">
+  <h2>Последний снимок</h2>
+  <p><a href="/snapshots/{{.Data.Latest.ID}}">Снимок №{{.Data.Latest.ID}}</a> · {{dt .Data.Latest.TakenAt}} · {{.Data.Latest.Author}}</p>
+  <p>CPU {{.Data.Latest.CPUPercent}} % · задержка IO {{.Data.Latest.IOLatencyMs}} мс · {{.Data.Latest.IOPS}} IOPS</p>
+  <p class="muted">{{.Data.Latest.Comment}}</p>
+</section>
+{{else}}
+<p class="empty">Снимков пока нет. Сохраните первый, чтобы увидеть здесь текущее состояние системы.</p>
+{{end}}
+
 <div class="cards">
   <a class="action" href="/snapshots/new">
     <b>Сохранить снимок нагрузки</b>
