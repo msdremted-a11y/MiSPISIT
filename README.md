@@ -26,7 +26,7 @@
 
     Репозиторий: https://github.com/msdremted-a11y/MiSPISIT
     Ветка: lab7
-    Pull Request: https://github.com/msdremted-a11y/MiSPISIT/pull/7
+    Pull Request: https://github.com/msdremted-a11y/MiSPISIT/pull/10
     Образ: troykins/qt-ebpf-monitor:0.0.7
     Адрес: http://localhost:8080
 
