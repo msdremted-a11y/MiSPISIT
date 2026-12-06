@@ -34,6 +34,7 @@ type Store interface {
 type Input struct {
 	Mode        string // "proc" — снять из /proc, "manual" — сохранить введённые значения
 	Author      string
+	Comment     string
 	CPUPercent  string
 	IOLatencyMs string
 	IOPS        string
@@ -49,7 +50,11 @@ type Service struct {
 // Create — функция 1. Возвращает сохранённый снимок или отказ (функция 3).
 func (s *Service) Create(in Input) (storage.Snapshot, *storage.Rejection, error) {
 	author := strings.TrimSpace(in.Author)
-	sn := storage.Snapshot{TakenAt: s.Now().UTC(), Author: author, Source: "manual"}
+	comment := strings.TrimSpace(in.Comment)
+	if comment == "" {
+		comment = "Без комментария"
+	}
+	sn := storage.Snapshot{TakenAt: s.Now().UTC(), Author: author, Source: "manual", Comment: comment}
 
 	if in.Mode == "proc" {
 		m, err := s.Measure()

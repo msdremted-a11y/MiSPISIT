@@ -2,7 +2,7 @@ name: mispisit-troykin
 
 services:
   app:
-    image: troykins/qt-ebpf-monitor:0.0.5
+    image: troykins/qt-ebpf-monitor:0.0.6
     ports:
       - "8080:8080"
     environment:
@@ -25,6 +25,30 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  backup:
+    image: postgres:16
+    profiles: ["tools"]
+    environment:
+      PGPASSWORD: app
+    volumes:
+      - ./backup:/backup
+    command: pg_dump -h db -U app -d app --clean --if-exists -f /backup/app.sql
+    depends_on:
+      db:
+        condition: service_healthy
+
+  restore:
+    image: postgres:16
+    profiles: ["tools"]
+    environment:
+      PGPASSWORD: app
+    volumes:
+      - ./backup:/backup
+    command: psql -h db -U app -d app -v ON_ERROR_STOP=1 -f /backup/app.sql
+    depends_on:
+      db:
+        condition: service_healthy
 
   dashboard:
     image: grafana/grafana:11.4.0

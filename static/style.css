@@ -20,7 +20,8 @@ th { background: #eef1f6; }
 form { max-width: 520px; }
 fieldset { border: 1px solid #dde1e8; border-radius: 8px; margin: 16px 0; background: #fff; }
 label { display: block; margin: 8px 0; }
-input { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; border: 1px solid #c7ccd6; border-radius: 6px; font: inherit; }
+input, textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; border: 1px solid #c7ccd6; border-radius: 6px; font: inherit; }
+textarea { resize: vertical; }
 button, .button { display: inline-block; padding: 8px 14px; border: 0; border-radius: 6px; background: #2f6fde; color: #fff; font: inherit; cursor: pointer; text-decoration: none; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; background: #fff; padding: 16px; border-radius: 8px; }
 dt { color: #6b7280; }
